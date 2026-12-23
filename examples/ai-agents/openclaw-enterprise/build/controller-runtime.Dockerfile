@@ -174,6 +174,7 @@ RUN --mount=type=bind,source=pnpm-lock.yaml,target=/app/pnpm-lock.yaml,readonly 
 
 # Ship only the prepared application and the Node runtime. The distroless image
 # contains no shell or package manager, reducing the controller attack surface.
+# build-images.sh mirrors its pinned manifest to private ECR before this stage.
 FROM ${NODE_RUNTIME_BASE_IMAGE} AS runtime
 ENV NODE_ENV=production
 ENV PATH="/nodejs/bin:${PATH}"
@@ -187,4 +188,6 @@ COPY --from=runtime-prepared --chown=1000:1000 /app /app
 USER 1000:1000
 RUN ["/nodejs/bin/node", "-e", "const fs = require('node:fs'); const [major, minor, patch] = process.versions.node.split('.').map(Number); if (major !== 24 || minor < 22 || (minor === 22 && patch < 1)) throw new Error(`Expected Node.js 24.22.1+ in the 24 series; found ${process.version}.`); if (process.getuid() !== 1000 || process.getgid() !== 1000) throw new Error(`Expected UID:GID 1000:1000; found ${process.getuid()}:${process.getgid()}.`); for (const path of ['/bin/sh', '/bin/bash', '/usr/bin/apt', '/usr/bin/apt-get', '/usr/bin/dpkg']) if (fs.existsSync(path)) throw new Error(`Unexpected runtime tool: ${path}`);"]
 ENTRYPOINT ["/nodejs/bin/node"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD ["/nodejs/bin/node", "scripts/production-healthcheck.mjs"]
 CMD ["apps/controller/src/server.mjs"]

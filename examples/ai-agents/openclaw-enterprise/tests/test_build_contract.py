@@ -7,12 +7,26 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 from typing import Any
 
 import pytest
 import yaml
+
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_build_contract tests")
+BASH = str(pathlib.Path(BASH).absolute())
+GIT = shutil.which("git")
+if GIT is None:
+    raise FileNotFoundError("git is required for test_build_contract tests")
+GIT = str(pathlib.Path(GIT).absolute())
+SH = shutil.which("sh")
+if SH is None:
+    raise FileNotFoundError("sh is required for test_build_contract tests")
+SH = str(pathlib.Path(SH).absolute())
 
 SAMPLE = pathlib.Path(__file__).resolve().parent.parent
 BUILD = SAMPLE / "build"
@@ -382,7 +396,7 @@ def test_node_base_guard_accepts_only_matching_trixie_images() -> None:
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
-                "bash",
+                BASH,
                 "-c",
                 (
                     "set -euo pipefail\n"
@@ -513,7 +527,7 @@ def test_buildspec_replaces_and_locks_environment_overrides_after_start() -> Non
     environment.update({name: "attacker-controlled" for name in expected})
 
     result = subprocess.run(
-        ["bash", "-c", "\n".join([*resolved, *assertions])],
+        [BASH, "-c", "\n".join([*resolved, *assertions])],
         check=False,
         text=True,
         capture_output=True,
@@ -588,16 +602,14 @@ def test_codebuild_role_is_scoped_to_builder_logs_scans_and_release_repositories
     logs_statement = next(
         statement for statement in statements if statement["Sid"] == "WriteBuildLogs"
     )
-    assert set(logs_statement["Resource"]) == {
-        (
-            "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:"
-            "log-group:/aws/codebuild/openclaw-enterprise-images-${ValidationRunId}"
-        ),
-        (
-            "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:"
-            "log-group:/aws/codebuild/openclaw-enterprise-images-${ValidationRunId}:*"
-        ),
+    assert set(logs_statement["Action"]) == {
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
     }
+    assert logs_statement["Resource"] == (
+        "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:"
+        "log-group:/aws/codebuild/openclaw-enterprise-images-${ValidationRunId}:log-stream:*"
+    )
     push_statement = next(
         statement
         for statement in statements
@@ -805,17 +817,29 @@ def test_fixed_workflow_logs_all_events_and_publishes_xray_traces() -> None:
     )
     assert set(logging["Action"]) == {
         "logs:CreateLogDelivery",
-        "logs:CreateLogStream",
         "logs:DeleteLogDelivery",
         "logs:DescribeLogGroups",
         "logs:DescribeResourcePolicies",
         "logs:GetLogDelivery",
         "logs:ListLogDeliveries",
-        "logs:PutLogEvents",
         "logs:PutResourcePolicy",
         "logs:UpdateLogDelivery",
     }
     assert logging["Resource"] == "*"
+    assert logging["Condition"] == {
+        "StringEquals": {"aws:RequestedRegion": "AWS::Region"}
+    }
+    stream_writes = next(
+        statement for statement in statements if statement["Sid"] == "WriteWorkflowLogs"
+    )
+    assert set(stream_writes["Action"]) == {
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+    }
+    assert stream_writes["Resource"] == (
+        "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:"
+        "log-group:/aws/vendedlogs/states/openclaw-enterprise-image-build-${ValidationRunId}:log-stream:*"
+    )
 
     tracing = next(
         statement
@@ -829,6 +853,9 @@ def test_fixed_workflow_logs_all_events_and_publishes_xray_traces() -> None:
         "xray:PutTraceSegments",
     }
     assert tracing["Resource"] == "*"
+    assert tracing["Condition"] == {
+        "StringEquals": {"aws:RequestedRegion": "AWS::Region"}
+    }
 
 
 def test_readme_states_direct_start_build_is_a_fail_closed_deployment_contract() -> (
@@ -917,7 +944,7 @@ printf '%s\\n' "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY:$AWS_SESSION_TOKEN"
     }
 
     valid = subprocess.run(
-        ["bash", "-c", shell],
+        [BASH, "-c", shell],
         check=False,
         text=True,
         capture_output=True,
@@ -938,7 +965,7 @@ printf '%s\\n' "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY:$AWS_SESSION_TOKEN"
     assert valid.stdout == "access:secret:token\n"
 
     incomplete = subprocess.run(
-        ["bash", "-c", shell],
+        [BASH, "-c", shell],
         check=False,
         text=True,
         capture_output=True,
@@ -962,7 +989,7 @@ printf '%s\\n' "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY:$AWS_SESSION_TOKEN"
 def test_build_script_builds_each_image_from_the_expected_source() -> None:
     script = SCRIPT.read_text(encoding="utf-8")
 
-    subprocess.run(["bash", "-n", str(SCRIPT)], check=True)
+    subprocess.run([BASH, "-n", str(SCRIPT)], check=True)
     assert "require_value CODEBUILD_BUILD_ARN" in script
     assert "require_sha SAMPLE_GIT_REVISION" in script
     assert "require_sha OCE_GIT_REVISION" in script
@@ -1050,7 +1077,7 @@ def test_controller_build_mirror_preserves_validated_tag_and_digest(
     runtime = f"docker.io/library/node:{version}-trixie-slim@sha256:{'b' * 64}"
     result = subprocess.run(
         [
-            "bash",
+            BASH,
             "-c",
             (
                 'set -euo pipefail\n'
@@ -1116,7 +1143,7 @@ def test_controller_build_mirror_requires_canonical_validation(
     )[1].split("\nREGISTRY=", 1)[0]
     result = subprocess.run(
         [
-            "bash",
+            BASH,
             "-c",
             (
                 'set -euo pipefail\n'
@@ -1233,7 +1260,7 @@ def test_build_script_refuses_arm64_before_any_aws_or_docker_call(
     }
 
     result = subprocess.run(
-        ["bash", str(SCRIPT)],
+        [BASH, str(SCRIPT)],
         check=False,
         text=True,
         capture_output=True,
@@ -1260,7 +1287,11 @@ def test_adapter_base_image_is_allowlisted_and_digest_pinned() -> None:
         base_images[0],
     )
     assert base_image
-    assert base_image.group("repository") == "cgr.dev/chainguard/python"
+    assert base_image.group("repository") == "public.ecr.aws/docker/library/python"
+    assert base_image.group("tag") == "3.12.16-slim-trixie"
+    assert base_image.group("digest") == (
+        "sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14"
+    )
 
 
 def test_controller_runtime_uses_a_separate_pinned_base_and_drops_build_tools() -> None:
@@ -1349,7 +1380,7 @@ def test_controller_runtime_base_has_an_allowlisted_repository_and_exact_digest(
         '"$CONTROLLER_RUNTIME_BASE_IMAGE_ALLOWLIST_DIGEST"' in script
     )
     assert (
-        'readonly CONTROLLER_RUNTIME_BASE_IMAGE="${CONTROLLER_RUNTIME_BASE_IMAGE_REPOSITORY}:'
+        'readonly CONTROLLER_RUNTIME_SOURCE_IMAGE="${CONTROLLER_RUNTIME_BASE_IMAGE_REPOSITORY}:'
         "${CONTROLLER_RUNTIME_BASE_IMAGE_TAG}@"
         '${CONTROLLER_RUNTIME_BASE_IMAGE_DIGEST}"' in script
     )
@@ -1471,7 +1502,7 @@ def _stage_libssl3t64(
         .replace("/fixed", str(fixed))
     )
     result = subprocess.run(
-        ["sh", "-euc", f"library_dir=x86_64-linux-gnu\n{script}"],
+        [SH, "-euc", f"library_dir=x86_64-linux-gnu\n{script}"],
         env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "TMPDIR": str(tmp_path)},
         capture_output=True,
         text=True,
@@ -2324,7 +2355,7 @@ def test_runtime_repair_provenance_is_written_after_digest_verification_and_befo
     assert '"repairProvenance": json.loads(' in runtime_entry
     controller_entry = script.split('    "controller": {', 1)[1].split("    },", 1)[0]
     assert "repairProvenance" not in controller_entry
-    for key in ("baseImage", "buildBaseImage", "repairedRuntimeImage"):
+    for key in ("baseImage", "sourceBaseImage", "buildBaseImage", "repairedRuntimeImage"):
         assert f'"{key}"' in controller_entry
 
 
@@ -2707,11 +2738,11 @@ done
 """,
         encoding="utf-8",
     )
-    subprocess.run(["git", "init", "-q", str(oce_source)], check=True)
-    subprocess.run(["git", "-C", str(oce_source), "add", "."], check=True)
+    subprocess.run([GIT, "init", "-q", str(oce_source)], check=True)
+    subprocess.run([GIT, "-C", str(oce_source), "add", "."], check=True)
     subprocess.run(
         [
-            "git",
+            GIT,
             "-C",
             str(oce_source),
             "-c",
@@ -2725,7 +2756,7 @@ done
         check=True,
     )
     revision = subprocess.run(
-        ["git", "-C", str(oce_source), "rev-parse", "HEAD"],
+        [GIT, "-C", str(oce_source), "rev-parse", "HEAD"],
         check=True,
         capture_output=True,
         text=True,
@@ -2921,7 +2952,7 @@ def test_runtime_sasl_guard_rejects_installed_package(
     )
     package_query.chmod(0o755)
     result = subprocess.run(
-        ["sh", "-ec", guard.group().replace("\\\n", "\n") + "\necho passed"],
+        [SH, "-ec", guard.group().replace("\\\n", "\n") + "\necho passed"],
         env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
         capture_output=True, text=True, check=False,
     )
@@ -2939,7 +2970,7 @@ def test_reviewed_openssl_backport_is_a_valid_git_patch(
 ) -> None:
     result = subprocess.run(
         [
-            "git",
+            GIT,
             "apply",
             "--numstat",
             "--unsafe-paths",
@@ -2988,7 +3019,7 @@ def test_cve_2026_88823_backport_matches_exact_upstream_commit_and_build_contrac
 
     result = subprocess.run(
         [
-            "git",
+            GIT,
             "apply",
             "--numstat",
             "--unsafe-paths",
@@ -3039,7 +3070,7 @@ def test_cve_2026_107496_backport_matches_exact_upstream_commit_and_build_contra
 
     result = subprocess.run(
         [
-            "git",
+            GIT,
             "apply",
             "--numstat",
             "--unsafe-paths",
@@ -3063,7 +3094,7 @@ def test_reviewed_openclaw_dependency_patch_is_scoped_to_the_dependency_files(
 ) -> None:
     result = subprocess.run(
         [
-            "git",
+            GIT,
             "apply",
             "--numstat",
             "--unsafe-paths",
@@ -3088,7 +3119,7 @@ def test_reviewed_curl_backport_is_scoped_to_the_proxy_fix(
 ) -> None:
     result = subprocess.run(
         [
-            "git",
+            GIT,
             "apply",
             "--numstat",
             "--unsafe-paths",
@@ -3362,3 +3393,77 @@ def test_ownership_helper_final_image_contains_only_the_compiled_helper() -> Non
     assert "/bin/sh" not in final_stage
     assert "/bin/chown" not in final_stage
     assert "/bin/chmod" not in final_stage
+
+
+def test_controller_base_mirror_is_verified_before_the_controller_build() -> None:
+    script = SCRIPT.read_text(encoding="utf-8")
+    mirror = script.index("docker buildx imagetools create --prefer-index=false")
+    inspect = script.index('docker buildx imagetools inspect --raw "$controller_base_tagged"')
+    reject = script.index('die "mirrored controller base digest differs from the reviewed source"')
+    controller_build = script.index("docker buildx build", mirror)
+
+    assert mirror < inspect < reject < controller_build
+    assert 'controller_base_tagged="${REGISTRY}/${CONTROLLER_REPOSITORY}:base-${build_identity}"' in script
+    assert '| sha256sum | cut -d \' \' -f 1)' in script[inspect:reject]
+    assert 'readonly CONTROLLER_RUNTIME_BASE_IMAGE="${REGISTRY}/${CONTROLLER_REPOSITORY}@${mirrored_digest}"' in script[reject:controller_build]
+    assert 'export CONTROLLER_RUNTIME_SOURCE_IMAGE' in script
+    controller_entry = script.split('    "controller": {', 1)[1].split("    },", 1)[0]
+    assert '"sourceBaseImage": os.environ["CONTROLLER_RUNTIME_SOURCE_IMAGE"]' in controller_entry
+    assert '"baseImage": os.environ["CONTROLLER_RUNTIME_BASE_IMAGE"]' in controller_entry
+
+
+@pytest.mark.parametrize("scenario", ["matching", "changed", "inspect_failure"])
+def test_controller_base_mirror_rejects_changed_manifest_before_use(
+    scenario: str,
+) -> None:
+    script = SCRIPT.read_text(encoding="utf-8")
+    start = script.index("readonly CONTROLLER_RUNTIME_SOURCE_IMAGE=")
+    mirror = script[start:script.index("\ndocker buildx build", start)]
+    manifest = '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json"}'
+    digest = "sha256:" + hashlib.sha256(manifest.encode()).hexdigest()
+    environment = {
+        **os.environ,
+        "REGISTRY": "example.invalid",
+        "CONTROLLER_REPOSITORY": "controller",
+        "build_identity": "contract-test",
+        "CONTROLLER_RUNTIME_BASE_IMAGE_REPOSITORY": "gcr.io/distroless/nodejs24-debian13",
+        "CONTROLLER_RUNTIME_BASE_IMAGE_TAG": "nonroot",
+        "CONTROLLER_RUNTIME_BASE_IMAGE_DIGEST": digest,
+        "MIRROR_MANIFEST": manifest if scenario != "changed" else "{}",
+        "MIRROR_SCENARIO": scenario,
+    }
+    # Run the actual mirror block with a shell function; no Docker or registry access.
+    harness = r'''set -euo pipefail
+die() { printf '%s\n' "$*" >&2; exit 1; }
+docker() {
+  printf '%s\n' "$*" >&2
+  case "$1 $2 $3" in
+    'buildx imagetools create') return 0 ;;
+    'buildx imagetools inspect')
+      [[ "$MIRROR_SCENARIO" != inspect_failure ]] || return 42
+      printf '%s' "$MIRROR_MANIFEST" ;;
+    *) return 99 ;;
+  esac
+}
+'''
+    result = subprocess.run(
+        [BASH, "-c", harness + mirror + '\nprintf "%s\\n" "$CONTROLLER_RUNTIME_BASE_IMAGE"'],
+        env=environment, capture_output=True, text=True, check=False, timeout=10,
+    )
+
+    assert result.stderr.splitlines()[:2] == [
+        (
+            "buildx imagetools create --prefer-index=false --tag "
+            "example.invalid/controller:base-contract-test "
+            f"gcr.io/distroless/nodejs24-debian13:nonroot@{digest}"
+        ),
+        "buildx imagetools inspect --raw example.invalid/controller:base-contract-test",
+    ]
+    if scenario == "matching":
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == f"example.invalid/controller@{digest}\n"
+    else:
+        assert result.returncode != 0
+        assert result.stdout == ""
+        if scenario == "changed":
+            assert "mirrored controller base digest differs from the reviewed source" in result.stderr

@@ -308,7 +308,16 @@ reclaim_build_disk
 runtime_digest="$(read_digest "$metadata_dir/runtime.json")"
 readonly REPAIRED_RUNTIME_IMAGE="${REGISTRY}/${RUNTIME_REPOSITORY}@${runtime_digest}"
 
-readonly CONTROLLER_RUNTIME_BASE_IMAGE="${CONTROLLER_RUNTIME_BASE_IMAGE_REPOSITORY}:${CONTROLLER_RUNTIME_BASE_IMAGE_TAG}@${CONTROLLER_RUNTIME_BASE_IMAGE_DIGEST}"
+# Mirror the reviewed manifest unchanged into this run's private ECR repository.
+# The source digest stays pinned; the controller still ships the same shell-free base.
+readonly CONTROLLER_RUNTIME_SOURCE_IMAGE="${CONTROLLER_RUNTIME_BASE_IMAGE_REPOSITORY}:${CONTROLLER_RUNTIME_BASE_IMAGE_TAG}@${CONTROLLER_RUNTIME_BASE_IMAGE_DIGEST}"
+controller_base_tagged="${REGISTRY}/${CONTROLLER_REPOSITORY}:base-${build_identity}"
+docker buildx imagetools create --prefer-index=false \
+  --tag "$controller_base_tagged" "$CONTROLLER_RUNTIME_SOURCE_IMAGE"
+mirrored_digest="sha256:$(docker buildx imagetools inspect --raw "$controller_base_tagged" | sha256sum | cut -d ' ' -f 1)"
+[[ "$mirrored_digest" == "$CONTROLLER_RUNTIME_BASE_IMAGE_DIGEST" ]] ||
+  die "mirrored controller base digest differs from the reviewed source"
+readonly CONTROLLER_RUNTIME_BASE_IMAGE="${REGISTRY}/${CONTROLLER_REPOSITORY}@${mirrored_digest}"
 
 docker buildx build \
   --pull \
@@ -576,6 +585,7 @@ export SAMPLE_SOURCE_REVISION OCE_SOURCE_REVISION
 export OCE_NODE_BUILD_BASE_IMAGE OCE_NODE_RUNTIME_BASE_IMAGE
 export CONTROLLER_NODE_BUILD_BASE_IMAGE
 export CONTROLLER_RUNTIME_BASE_IMAGE REPAIRED_RUNTIME_IMAGE
+export CONTROLLER_RUNTIME_SOURCE_IMAGE
 export OPENSSL_BACKPORT_CVE OPENSSL_BACKPORT_PATCH_SHA256
 export OPENSSL_BACKPORT_UPSTREAM_COMMIT
 export OPENSSL_88823_BACKPORT_CVE OPENSSL_88823_BACKPORT_PATCH_SHA256
@@ -614,6 +624,7 @@ result = {
     },
     "controller": {
         "baseImage": os.environ["CONTROLLER_RUNTIME_BASE_IMAGE"],
+        "sourceBaseImage": os.environ["CONTROLLER_RUNTIME_SOURCE_IMAGE"],
         "buildBaseImage": os.environ["CONTROLLER_NODE_BUILD_BASE_IMAGE"],
         "repairedRuntimeImage": os.environ["REPAIRED_RUNTIME_IMAGE"],
         "image": os.environ["CONTROLLER_IMAGE"],

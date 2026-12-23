@@ -208,6 +208,10 @@ runtime's own dpkg database does. Only an image build shows that the runtime's
 listing and files match this. The controller entry in `image-digests.json`
 records this source as `repairedRuntimeImage`.
 The controller build pulls its validated Node.js build base from AWS's Docker Official Images mirror (`public.ecr.aws/docker/library/node`) with the same tag and immutable digest, recorded as `buildBaseImage` in its `image-digests.json` entry.
+The adapter uses a digest-pinned Python image from the same ECR Public mirror.
+The controller's shell-free runtime base is copied unchanged into the run's private
+ECR repository; the build rejects a manifest digest mismatch and records the source
+and mirrored references as `sourceBaseImage` and `baseImage`.
 
 The runtime installs Git 2.56.1 and Expat 2.11.0 as Debian packages, preserving
 package records, licenses, and source provenance. Git retains Debian's epoch
