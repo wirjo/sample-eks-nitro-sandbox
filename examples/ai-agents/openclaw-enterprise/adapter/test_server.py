@@ -11,6 +11,7 @@ from unittest import mock
 from server import (
     AdmissionHandler,
     admit,
+    main,
     validate,
 )
 from test_adapter import RUNTIME_IMAGE, apply_patch, target_pod
@@ -542,6 +543,35 @@ class AdmissionHandlerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertFalse(admission_review["response"]["allowed"])
         self.assertEqual(admission_review["response"]["status"]["code"], 403)
+
+
+class ServerMainTests(unittest.TestCase):
+    def test_bind_defaults_to_loopback_and_accepts_explicit_pod_address(self) -> None:
+        for environment, expected_address, expected_port in (
+            ({}, "127.0.0.1", 8443),
+            ({"LISTEN_ADDRESS": "192.0.2.123", "PORT": "9443"}, "192.0.2.123", 9443),
+        ):
+            with (
+                self.subTest(environment=environment),
+                mock.patch.dict(os.environ, environment, clear=True),
+                mock.patch("server.BoundedThreadingHTTPServer") as factory,
+                mock.patch("server.ssl.SSLContext") as tls_factory,
+                mock.patch("server.signal.signal"),
+                mock.patch("server.logging.basicConfig"),
+            ):
+                main()
+
+                factory.assert_called_once_with(
+                    (expected_address, expected_port), AdmissionHandler
+                )
+                tls_factory.return_value.load_cert_chain.assert_called_once_with(
+                    "/tls/tls.crt", "/tls/tls.key"
+                )
+                tls_factory.return_value.wrap_socket.assert_called_once()
+                self.assertTrue(
+                    tls_factory.return_value.wrap_socket.call_args.kwargs["server_side"]
+                )
+                factory.return_value.serve_forever.assert_called_once_with()
 
 
 if __name__ == "__main__":
