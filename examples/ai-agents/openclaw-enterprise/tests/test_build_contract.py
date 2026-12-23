@@ -3412,6 +3412,20 @@ def test_controller_base_mirror_is_verified_before_the_controller_build() -> Non
     assert '"baseImage": os.environ["CONTROLLER_RUNTIME_BASE_IMAGE"]' in controller_entry
 
 
+def test_build_project_uses_its_run_owned_key_with_scoped_permissions() -> None:
+    resources = _template()["Resources"]
+    project = resources["ImageBuildProject"]["Properties"]
+    assert project["EncryptionKey"] == "BuildEncryptionKey.Arn"
+    policies = resources["ImageBuildRole"]["Properties"]["Policies"]
+    statements = [entry for policy in policies for entry in policy["PolicyDocument"]["Statement"]]
+    key_access = [entry for entry in statements if entry.get("Sid") == "EncryptBuildData"]
+    assert len(key_access) == 1
+    assert key_access[0]["Resource"] == project["EncryptionKey"]
+    assert set(key_access[0]["Action"]) == {
+        "kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey", "kms:DescribeKey",
+    }
+
+
 @pytest.mark.parametrize("scenario", ["matching", "changed", "inspect_failure"])
 def test_controller_base_mirror_rejects_changed_manifest_before_use(
     scenario: str,

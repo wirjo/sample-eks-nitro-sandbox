@@ -223,6 +223,14 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
+              - Sid: EncryptBuildData
+                Effect: Allow
+                Action:
+                  - kms:Encrypt
+                  - kms:Decrypt
+                  - kms:GenerateDataKey
+                  - kms:DescribeKey
+                Resource: !GetAtt BuildEncryptionKey.Arn
               - Sid: WriteBuildLogs
                 Effect: Allow
                 Action:
@@ -271,6 +279,7 @@ Resources:
       Name: !Sub openclaw-enterprise-images-${ValidationRunId}
       Description: Builds the sample adapter, ownership helper, and pinned OCE images.
       ServiceRole: !GetAtt ImageBuildRole.Arn
+      EncryptionKey: !GetAtt BuildEncryptionKey.Arn
       QueuedTimeoutInMinutes: 60
       TimeoutInMinutes: 120
       Artifacts:
