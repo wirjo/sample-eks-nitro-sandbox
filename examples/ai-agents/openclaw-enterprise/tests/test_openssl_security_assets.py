@@ -11,6 +11,15 @@ import sys
 
 import pytest
 
+GIT = shutil.which("git")
+if GIT is None:
+    raise FileNotFoundError("git is required for test_openssl_security_assets tests")
+GIT = str(pathlib.Path(GIT).absolute())
+SH = shutil.which("sh")
+if SH is None:
+    raise FileNotFoundError("sh is required for test_openssl_security_assets tests")
+SH = str(pathlib.Path(SH).absolute())
+
 BUILD = pathlib.Path(__file__).resolve().parents[1] / "build"
 ASSETS = BUILD / "openssl"
 GUARD = ASSETS / "security_assets.py"
@@ -58,7 +67,7 @@ def test_reviewed_series_and_original_upstream_bytes(staged_assets):
     assert tuple(p["cve"] for p in metadata["additionalBackports"]) == CVES
     assert all(p["branch"] == "openssl-3.5" for p in metadata["additionalBackports"])
     result = subprocess.run(
-        ["sh", str(ASSETS / "build.sh"), "--check-assets", str(staged_assets)],
+        [SH, str(ASSETS / "build.sh"), "--check-assets", str(staged_assets)],
         capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stderr
@@ -103,7 +112,7 @@ def test_modified_or_missing_patch_rejected_before_build(staged_assets, cve):
     patch = staged_assets / f"{cve}.patch"
     patch.write_bytes(patch.read_bytes() + b"\nUnreviewed change\n")
     result = subprocess.run(
-        ["sh", str(ASSETS / "build.sh"), "--check-assets", str(staged_assets)],
+        [SH, str(ASSETS / "build.sh"), "--check-assets", str(staged_assets)],
         capture_output=True, text=True, check=False,
     )
     assert result.returncode != 0
@@ -120,7 +129,7 @@ def test_metadata_drift_rejected_before_build(staged_assets):
     metadata["packageVersion"] = "3.5.10-1"
     manifest.write_text(json.dumps(metadata))
     result = subprocess.run(
-        ["sh", str(ASSETS / "build.sh"), "--check-assets", str(staged_assets)],
+        [SH, str(ASSETS / "build.sh"), "--check-assets", str(staged_assets)],
         capture_output=True, text=True, check=False,
     )
     assert result.returncode != 0
@@ -167,7 +176,7 @@ def test_parent_git_successful_skip_cannot_pass_patched_source_guard(tmp_path):
     parent = tmp_path / "parent"
     source = parent / "scratch/source"
     source.mkdir(parents=True)
-    subprocess.run(["git", "init", "--quiet", str(parent)], check=True)
+    subprocess.run([GIT, "init", "--quiet", str(parent)], check=True)
     original = b"original source\n"
     repaired = b"repaired source\n"
     path = source / "crypto.c"
@@ -182,7 +191,7 @@ def test_parent_git_successful_skip_cannot_pass_patched_source_guard(tmp_path):
         "+repaired source\n"
     )
     result = subprocess.run(
-        ["git", "apply", str(patch)], cwd=source,
+        [GIT, "apply", str(patch)], cwd=source,
         capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0
@@ -236,7 +245,7 @@ def test_missing_regression_recipe_cannot_pass_source_verification(tmp_path):
 
 def test_unknown_build_mode_is_rejected():
     result = subprocess.run(
-        ["sh", str(ASSETS / "build.sh"), "--unreviewed"],
+        [SH, str(ASSETS / "build.sh"), "--unreviewed"],
         capture_output=True, text=True, check=False,
     )
     assert result.returncode == 2

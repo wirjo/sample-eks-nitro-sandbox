@@ -4,12 +4,22 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 import socket
 import subprocess
 import textwrap
 from pathlib import Path
 
 import pytest
+
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_live_validation_contract tests")
+BASH = str(Path(BASH).absolute())
+NODE = shutil.which("node")
+if NODE is None:
+    raise FileNotFoundError("node is required for test_live_validation_contract tests")
+NODE = str(Path(NODE).absolute())
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "validate-live.sh"
@@ -1785,7 +1795,7 @@ def _run(
     arguments = _arguments(tmp_path)
     if kms_key_id is not None:
         arguments.extend(["--kms-signing-key-id", kms_key_id])
-    command = ["bash", "-x", str(SCRIPT)] if trace else [str(SCRIPT)]
+    command = [BASH, "-x", str(SCRIPT)] if trace else [str(SCRIPT)]
     return subprocess.run(
         [*command, *arguments],
         check=False,
@@ -1821,7 +1831,7 @@ def _evaluate_native_history(
     """
     result = subprocess.run(
         [
-            "node",
+            NODE,
             "--input-type=module",
             "-e",
             program,
@@ -2723,7 +2733,7 @@ def test_model_turn_uses_the_declared_pod_port_and_keeps_the_password_in_the_pod
     thread.start()
     try:
         result = subprocess.run(
-            ["node", "-e", script],
+            [NODE, "-e", script],
             check=False,
             capture_output=True,
             text=True,

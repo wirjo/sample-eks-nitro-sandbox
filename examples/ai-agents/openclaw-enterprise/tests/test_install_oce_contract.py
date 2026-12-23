@@ -12,6 +12,11 @@ from pathlib import Path
 import pytest
 import yaml
 
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_install_oce_contract tests")
+BASH = str(Path(BASH).absolute())
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "install-oce.sh"
 POSTGRES = ROOT / "deploy" / "oce-validation-postgres.yaml"
@@ -68,7 +73,7 @@ VEVTVA==
 
 def run_script(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(SCRIPT), *args],
+        [BASH, str(SCRIPT), *args],
         text=True,
         capture_output=True,
         env=env,
@@ -1248,7 +1253,7 @@ def test_install_disables_xtrace_before_generating_secrets(tmp_path: Path) -> No
     env, source, kubeconfig, occ = _fake_environment(tmp_path)
 
     result = subprocess.run(
-        ["bash", "-x", str(SCRIPT), *_base_args(tmp_path, source, kubeconfig, occ)],
+        [BASH, "-x", str(SCRIPT), *_base_args(tmp_path, source, kubeconfig, occ)],
         text=True,
         capture_output=True,
         env=env,

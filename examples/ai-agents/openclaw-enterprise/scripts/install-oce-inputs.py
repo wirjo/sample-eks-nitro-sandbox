@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from urllib.parse import parse_qsl, urlsplit
@@ -130,9 +131,12 @@ def install_ca_bundle(flag: str, source: str, destination: str) -> None:
     certificates = pattern.findall(value)
     if not certificates or pattern.sub("", value).strip():
         reject(flag, "must contain only PEM certificates, with no private keys or other text")
+    openssl = shutil.which("openssl")
+    if openssl is None:
+        reject(flag, "requires openssl to validate CA certificates")
     for index, certificate in enumerate(certificates, start=1):
         result = subprocess.run(
-            ["openssl", "x509", "-noout", "-text"],
+            [str(Path(openssl).absolute()), "x509", "-noout", "-text"],
             input=certificate,
             text=True,
             capture_output=True,

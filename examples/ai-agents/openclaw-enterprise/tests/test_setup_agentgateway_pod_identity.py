@@ -7,11 +7,17 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import textwrap
 from typing import Any
 
 import pytest
+
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_setup_agentgateway_pod_identity tests")
+BASH = str(pathlib.Path(BASH).absolute())
 
 SAMPLE = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = SAMPLE / "scripts" / "setup-agentgateway-pod-identity.sh"
@@ -534,7 +540,7 @@ def _run_setup(
     kubeconfig.write_text(json.dumps({"source": "kubeconfig"}), encoding="utf-8")
     kubeconfig.chmod(0o600)
     result = subprocess.run(
-        ["bash", str(SCRIPT), *args],
+        [BASH, str(SCRIPT), *args],
         check=False,
         capture_output=True,
         text=True,
@@ -577,7 +583,7 @@ def _receipt(path: pathlib.Path) -> dict[str, Any]:
 
 def test_requires_explicit_target() -> None:
     result = subprocess.run(
-        ["bash", str(SCRIPT)],
+        [BASH, str(SCRIPT)],
         check=False,
         capture_output=True,
         text=True,
@@ -589,7 +595,7 @@ def test_requires_explicit_target() -> None:
 def test_rejects_invalid_iam_role_name() -> None:
     result = subprocess.run(
         [
-            "bash",
+            BASH,
             str(SCRIPT),
             *ARGS,
             "--iam-role-name",

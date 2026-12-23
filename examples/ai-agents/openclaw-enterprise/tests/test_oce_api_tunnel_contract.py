@@ -10,6 +10,11 @@ from pathlib import Path
 
 import pytest
 
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_oce_api_tunnel_contract tests")
+BASH = str(Path(BASH).absolute())
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "oce-api-tunnel.sh"
 DIGEST = "a" * 64
@@ -223,7 +228,7 @@ def test_tunnel_uses_digest_pinned_relay_and_cleans_up(tmp_path: Path) -> None:
     state_file = control_dir / "state.json"
     process = subprocess.Popen(
         [
-            "bash",
+            BASH,
             str(SCRIPT),
             "--kube-context",
             "fake-context",
@@ -302,7 +307,7 @@ def test_tunnel_rejects_mutable_api_image_before_creating_resources(
 ) -> None:
     env = _environment(tmp_path, "example.invalid/oce-api:latest")
     result = subprocess.run(
-        ["bash", str(SCRIPT), "--kube-context", "fake-context"],
+        [BASH, str(SCRIPT), "--kube-context", "fake-context"],
         text=True,
         capture_output=True,
         env=env,
@@ -318,7 +323,7 @@ def test_tunnel_cleans_partial_create_failure(tmp_path: Path) -> None:
     env = _environment(tmp_path, f"example.invalid/oce-api@sha256:{DIGEST}")
     env["FAKE_CREATE_FAIL"] = "true"
     result = subprocess.run(
-        ["bash", str(SCRIPT), "--kube-context", "fake-context"],
+        [BASH, str(SCRIPT), "--kube-context", "fake-context"],
         text=True,
         capture_output=True,
         env=env,
@@ -345,7 +350,7 @@ def test_tunnel_preserves_a_same_name_replacement(tmp_path: Path) -> None:
     state_file = control_dir / "state.json"
     process = subprocess.Popen(
         [
-            "bash",
+            BASH,
             str(SCRIPT),
             "--kube-context",
             "fake-context",
@@ -392,7 +397,7 @@ def test_tunnel_reports_unverified_cleanup_as_failure(tmp_path: Path) -> None:
     state_file = control_dir / "state.json"
     process = subprocess.Popen(
         [
-            "bash",
+            BASH,
             str(SCRIPT),
             "--kube-context",
             "fake-context",
@@ -428,7 +433,7 @@ def test_tunnel_applies_one_deadline_to_preflight_and_relay_startup(
     env["FAKE_CONFIG_DELAY"] = "2"
     result = subprocess.run(
         [
-            "bash",
+            BASH,
             str(SCRIPT),
             "--kube-context",
             "fake-context",

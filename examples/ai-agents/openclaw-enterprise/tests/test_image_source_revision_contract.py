@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+GIT = shutil.which("git")
+if GIT is None:
+    raise FileNotFoundError("git is required for test_image_source_revision_contract tests")
+GIT = str(Path(GIT).absolute())
 
 HELPER = (
     Path(__file__).resolve().parent.parent
@@ -19,7 +25,7 @@ SAMPLE = "examples/ai-agents/openclaw-enterprise/"
 def _git(repo: Path, *args: str) -> str:
     result = subprocess.run(
         [
-            "git", "-C", str(repo), "-c", "core.hooksPath=/dev/null",
+            GIT, "-C", str(repo), "-c", "core.hooksPath=/dev/null",
             "-c", "commit.gpgsign=false", *args,
         ],
         capture_output=True, text=True, check=True,

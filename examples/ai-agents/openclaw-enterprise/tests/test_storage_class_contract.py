@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -14,6 +15,11 @@ from typing import Any
 
 import pytest
 import yaml
+
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_storage_class_contract tests")
+BASH = str(Path(BASH).absolute())
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "deploy" / "storage-class.yaml"
@@ -280,7 +286,7 @@ def _run_script(
     )
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), *args],
+        [BASH, str(SCRIPT), *args],
         text=True,
         capture_output=True,
         env=env,

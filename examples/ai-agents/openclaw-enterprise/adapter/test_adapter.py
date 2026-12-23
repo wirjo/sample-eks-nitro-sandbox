@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -91,10 +92,14 @@ def run_link_script(
         f"const root = {json.dumps(str(state_root))};",
         1,
     )
+    NODE = shutil.which("node")
+    if NODE is None:
+        raise FileNotFoundError("node is required for adapter link-script tests")
+    NODE = str(pathlib.Path(NODE).absolute())
     environment = os.environ.copy()
     environment["OCE_STATE_LINKS"] = json.dumps(links)
     return subprocess.run(
-        ["node", "-e", script],
+        [NODE, "-e", script],
         capture_output=True,
         check=False,
         env=environment,

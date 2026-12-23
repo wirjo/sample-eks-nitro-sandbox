@@ -16,6 +16,15 @@ from typing import Any
 
 import pytest
 
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_setup_agentgateway tests")
+BASH = str(Path(BASH).absolute())
+CHMOD = shutil.which("chmod")
+if CHMOD is None:
+    raise FileNotFoundError("chmod is required for test_setup_agentgateway tests")
+CHMOD = str(Path(CHMOD).absolute())
+
 SAMPLE = Path(__file__).resolve().parent.parent
 SCRIPT = SAMPLE / "scripts" / "setup-agentgateway.sh"
 CONTEXT = "shared-cluster"
@@ -405,7 +414,7 @@ def _run(
         "FAKE_KUBE_LOG": str(log_path),
     })
     command = [
-        "bash",
+        BASH,
         str(script),
         "--kubeconfig",
         str(kubeconfig),
@@ -550,13 +559,13 @@ def test_state_directory_with_acl_is_rejected(tmp_path: Path) -> None:
     state_dir = tmp_path / "private-state"
     state_dir.mkdir(mode=0o700)
     subprocess.run(
-        ["chmod", "+a", "everyone allow read", str(state_dir)],
+        [CHMOD, "+a", "everyone allow read", str(state_dir)],
         check=True,
     )
     try:
         result, state, calls, _ = _run(tmp_path, state_dir=state_dir)
     finally:
-        subprocess.run(["chmod", "-N", str(state_dir)], check=True)
+        subprocess.run([CHMOD, "-N", str(state_dir)], check=True)
 
     assert result.returncode != 0
     assert "must not have access-control entries" in result.stderr
@@ -570,7 +579,7 @@ def test_rerun_rejects_acl_on_private_state_file(tmp_path: Path) -> None:
     assert first.returncode == 0, first.stderr
     seed = state_dir / "tenant-a-agentgateway.key"
     subprocess.run(
-        ["chmod", "+a", "everyone allow read", str(seed)],
+        [CHMOD, "+a", "everyone allow read", str(seed)],
         check=True,
     )
     mutation_count = len(_mutations(first_calls))
@@ -579,7 +588,7 @@ def test_rerun_rejects_acl_on_private_state_file(tmp_path: Path) -> None:
             tmp_path, state_dir=state_dir
         )
     finally:
-        subprocess.run(["chmod", "-N", str(seed)], check=True)
+        subprocess.run([CHMOD, "-N", str(seed)], check=True)
 
     assert second.returncode != 0
     assert "invalid state file: tenant-a-agentgateway.key" in second.stderr

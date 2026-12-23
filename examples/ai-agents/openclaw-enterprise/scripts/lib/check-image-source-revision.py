@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,8 +22,12 @@ EXCLUDED_BUILD_FILES = {
 
 
 def git(repo: Path, *arguments: str) -> bytes:
+    executable = shutil.which("git")
+    if executable is None:
+        raise ValueError("git is required for source verification")
     return subprocess.check_output(
-        ["git", "-C", str(repo), *arguments], stderr=subprocess.PIPE
+        [str(Path(executable).absolute()), "-C", str(repo), *arguments],
+        stderr=subprocess.PIPE,
     )
 
 

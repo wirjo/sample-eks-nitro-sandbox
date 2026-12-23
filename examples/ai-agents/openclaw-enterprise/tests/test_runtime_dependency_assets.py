@@ -10,6 +10,11 @@ from pathlib import Path
 
 import pytest
 
+SH = shutil.which("sh")
+if SH is None:
+    raise FileNotFoundError("sh is required for test_runtime_dependency_assets tests")
+SH = str(Path(SH).absolute())
+
 BUILD = Path(__file__).resolve().parents[1] / "build"
 PINS = {
     "git": ("2.56.1", "1:2.56.1-1+oce1",
@@ -33,7 +38,7 @@ def portable_checksum_tool(tmp_path, monkeypatch):
 
 def run(script, *args, env=None):
     return subprocess.run(
-        ["sh", str(script), *map(str, args)], capture_output=True, text=True,
+        [SH, str(script), *map(str, args)], capture_output=True, text=True,
         env=env, check=False,
     )
 

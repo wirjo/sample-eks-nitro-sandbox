@@ -5,12 +5,18 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import shutil
 import signal
 import subprocess
 import textwrap
 import time
 
 import pytest
+
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_builder_repository_contract tests")
+BASH = str(pathlib.Path(BASH).absolute())
 
 SAMPLE = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = SAMPLE / "scripts" / "manage-builder-repository.sh"
@@ -122,7 +128,7 @@ def _environment(
 
 def _create_command(receipt: pathlib.Path) -> list[str]:
     return [
-        "bash",
+        BASH,
         str(SCRIPT),
         "create",
         "--receipt",
@@ -133,7 +139,7 @@ def _create_command(receipt: pathlib.Path) -> list[str]:
 
 
 def _delete_command(receipt: pathlib.Path) -> list[str]:
-    return ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)]
+    return [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)]
 
 
 def _write_receipt(
@@ -363,7 +369,7 @@ def test_early_failure_does_not_delete_an_inherited_error_file(
     environment["error_file"] = str(inherited_error_file)
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), "create", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "create", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,

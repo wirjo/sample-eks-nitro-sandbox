@@ -15,6 +15,11 @@ from pathlib import Path
 
 import pytest
 
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_native_cli_contract tests")
+BASH = str(Path(BASH).absolute())
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "validate-live.sh"
 EVALUATOR = ROOT / "scripts" / "lib" / "evaluate-native-tool-history.mjs"
@@ -339,7 +344,7 @@ def _lookup_port(
     )
     return subprocess.run(
         [
-            "bash",
+            BASH,
             "-c",
             "set -eu\n"
             'die() { printf "%s\\n" "$*" >&2; exit 70; }\n'

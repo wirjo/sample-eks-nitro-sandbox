@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import shutil
 import signal
 import subprocess
 import textwrap
@@ -12,6 +13,11 @@ import time
 
 import pytest
 import yaml
+
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_image_build_stack_contract tests")
+BASH = str(pathlib.Path(BASH).absolute())
 
 SAMPLE = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = SAMPLE / "scripts" / "manage-image-build-stack.sh"
@@ -239,7 +245,7 @@ def _create_command(
     receipt: pathlib.Path, target_platform: str = "linux/amd64"
 ) -> list[str]:
     return [
-        "bash",
+        BASH,
         str(SCRIPT),
         "create",
         "--receipt",
@@ -370,7 +376,7 @@ def test_create_and_delete_use_the_same_verified_stack_arn(
     assert receipt.stat().st_mode & 0o777 == 0o600
 
     deleted = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -602,7 +608,7 @@ def test_delete_cannot_race_an_in_progress_create(
     _wait_for_receipt_status(receipt, "create-planned")
 
     deleted = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -682,7 +688,7 @@ def test_early_failure_does_not_delete_an_inherited_error_file(
     environment["error_file"] = str(inherited_error_file)
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), "create", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "create", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -745,7 +751,7 @@ def test_delete_refuses_a_stack_with_wrong_ownership_tag(
     environment["FAKE_MANAGED_BY"] = "someone-else"
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -770,7 +776,7 @@ def test_delete_recovers_create_planned_receipt_when_stack_exists(
     environment["FAKE_STACK_EXISTS"] = "1"
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -799,7 +805,7 @@ def test_delete_recovers_in_progress_stack_before_outputs_exist(
     environment["FAKE_NO_OUTPUTS"] = "1"
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -826,7 +832,7 @@ def test_delete_marks_create_planned_receipt_deleted_when_stack_is_absent(
     environment = _environment(tmp_path, bin_dir, aws_log)
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -869,7 +875,7 @@ def test_create_records_unconfirmed_when_post_deploy_verification_fails(
 
     environment["FAKE_DESCRIBE_AFTER_DEPLOY_FAIL"] = "0"
     deleted = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -892,7 +898,7 @@ def test_delete_records_unconfirmed_and_can_resume_after_delete_failure(
     environment["FAKE_DELETE_FAIL"] = "1"
 
     failed = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -910,7 +916,7 @@ def test_delete_records_unconfirmed_and_can_resume_after_delete_failure(
 
     environment["FAKE_DELETE_FAIL"] = "0"
     resumed = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -933,7 +939,7 @@ def test_delete_records_absent_stack_as_deleted_after_wait_failure(
     environment["FAKE_WAIT_FAIL"] = "1"
 
     failed = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -951,7 +957,7 @@ def test_delete_records_absent_stack_as_deleted_after_wait_failure(
 
     environment["FAKE_WAIT_FAIL"] = "0"
     resumed = subprocess.run(
-        ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,
@@ -1010,7 +1016,7 @@ def test_same_account_wrong_caller_changes_nothing(
     result = subprocess.run(
         _create_command(receipt)
         if action == "create"
-        else ["bash", str(SCRIPT), "delete", "--receipt", str(receipt)],
+        else [BASH, str(SCRIPT), "delete", "--receipt", str(receipt)],
         check=False,
         text=True,
         capture_output=True,

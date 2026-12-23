@@ -6,12 +6,18 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import textwrap
 from typing import Any
 
 import pytest
+
+BASH = shutil.which("bash")
+if BASH is None:
+    raise FileNotFoundError("bash is required for test_tenant_model_gateway_contract tests")
+BASH = str(pathlib.Path(BASH).absolute())
 
 SAMPLE = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = SAMPLE / "scripts" / "configure-tenant-model-gateway.sh"
@@ -286,7 +292,7 @@ def _run_configure(
     log_path = tmp_path / "kubectl.log"
     log_path.write_text("", encoding="utf-8")
     result = subprocess.run(
-        ["bash", str(SCRIPT), context, TENANT, CLUSTER_DNS_CIDR, str(_receipt(tmp_path))],
+        [BASH, str(SCRIPT), context, TENANT, CLUSTER_DNS_CIDR, str(_receipt(tmp_path))],
         check=False,
         capture_output=True,
         text=True,
@@ -438,7 +444,7 @@ def test_configure_rejects_invalid_cluster_dns_cidr_before_mutation(
     log_path.write_text("", encoding="utf-8")
 
     result = subprocess.run(
-        ["bash", str(SCRIPT), CONTEXT, TENANT, cluster_dns_cidr, str(_receipt(tmp_path))],
+        [BASH, str(SCRIPT), CONTEXT, TENANT, cluster_dns_cidr, str(_receipt(tmp_path))],
         check=False,
         capture_output=True,
         text=True,

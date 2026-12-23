@@ -309,9 +309,14 @@ for dependency, asset_dir in runtime_dependency_assets.items():
 if not re.fullmatch(r"[0-9a-f]{40}", args.expected_revision):
     fail("expected revision must be a full lowercase Git commit SHA")
 
+git_binary = shutil.which("git")
+if git_binary is None:
+    fail("git is required to verify the OCE source")
+git_binary = str(pathlib.Path(git_binary).absolute())
+
 try:
     actual_revision = subprocess.run(
-        ["git", "-C", str(args.oce_source), "rev-parse", "HEAD"],
+        [git_binary, "-C", str(args.oce_source), "rev-parse", "HEAD"],
         check=True,
         capture_output=True,
         text=True,
@@ -339,7 +344,7 @@ try:
     with tempfile.TemporaryDirectory(prefix="oce-openssl-patch-check-") as check_dir:
         subprocess.run(
             [
-                "git",
+                git_binary,
                 "apply",
                 "--numstat",
                 "--unsafe-paths",
@@ -451,7 +456,7 @@ try:
     with tempfile.TemporaryDirectory(prefix="oce-openssl-cve-patch-check-") as check_dir:
         openssl_cve_patch_summary = subprocess.run(
             [
-                "git",
+                git_binary,
                 "apply",
                 "--numstat",
                 "--unsafe-paths",
@@ -464,7 +469,7 @@ try:
         ).stdout
         openssl_cve_test_patch_summary = subprocess.run(
             [
-                "git",
+                git_binary,
                 "apply",
                 "--numstat",
                 "--unsafe-paths",
@@ -477,7 +482,7 @@ try:
         ).stdout
         openssl_ec_order_patch_summary = subprocess.run(
             [
-                "git",
+                git_binary,
                 "apply",
                 "--numstat",
                 "--unsafe-paths",
@@ -611,7 +616,7 @@ try:
     with tempfile.TemporaryDirectory(prefix="oce-openclaw-patch-check-") as check_dir:
         patch_summary = subprocess.run(
             [
-                "git",
+                git_binary,
                 "apply",
                 "--numstat",
                 "--unsafe-paths",
@@ -881,7 +886,7 @@ try:
     with tempfile.TemporaryDirectory(prefix="oce-curl-patch-check-") as check_dir:
         curl_patch_summary = subprocess.run(
             [
-                "git",
+                git_binary,
                 "apply",
                 "--numstat",
                 "--unsafe-paths",
