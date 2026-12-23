@@ -28,10 +28,6 @@ global_settings:
       path: 'examples/ai-agents/openclaw-enterprise/build/template.yaml'
       reason: 'These role-specific least-privilege policies are lifecycle-bound to single-purpose sample roles and are not reusable managed permissions'
       expires: '2027-12-31'
-    - rule_id: CKV_AWS_111
-      path: 'examples/ai-agents/openclaw-enterprise/build/template.yaml'
-      reason: 'Step Functions log delivery and X-Ray ingestion APIs do not support resource-level permissions; all other write actions remain resource-scoped'
-      expires: '2027-12-31'
     # Reviewed Box process launches and synthetic credential-path fixture.
     - rule_id: B404
       path: "examples/subagent-security/strands-box/scripts/local_driver.py"
@@ -2182,12 +2178,6 @@ global_settings:
     # fixtures, fixed image-build inputs, and Kubernetes object names. Deployable
     # manifests are rendered with digest-qualified images and the adapter validates
     # the controller-created runtime before Nitro Pods admits it.
-    - rule_id: B104
-      path: 'examples/ai-agents/openclaw-enterprise/adapter/server.py'
-      line_start: 451
-      line_end: 451
-      reason: 'The admission webhook must listen on the pod interface so the Kubernetes API server can reach its ClusterIP Service; it serves TLS and accepts only bounded admission and health endpoints'
-      expiration: '2027-12-31'
     - rule_id: B108
       path: 'examples/ai-agents/openclaw-enterprise/adapter/adapter.py'
       line_start: 799
@@ -2227,10 +2217,6 @@ global_settings:
     - rule_id: CKV_K8S_9
       path: 'examples/ai-agents/openclaw-enterprise/tests/fixtures/oce-agent-pod.yaml'
       reason: 'Pre-admission fixture; the adapter preserves and validates the OCE readiness probe in the admitted runtime'
-      expiration: '2027-12-31'
-    - rule_id: CKV_DOCKER_2
-      path: 'examples/ai-agents/openclaw-enterprise/build/controller-runtime.Dockerfile'
-      reason: 'Kubernetes owns controller health through startup, readiness, and liveness probes; a Docker HEALTHCHECK is not consumed by the deployment'
       expiration: '2027-12-31'
     - rule_id: CKV_DOCKER_2
       path: 'examples/ai-agents/openclaw-enterprise/build/codebuild-builder.Dockerfile'
@@ -2274,15 +2260,15 @@ global_settings:
       expiration: '2027-12-31'
     - rule_id: CKV2_K8S_6
       path: 'examples/ai-agents/openclaw-enterprise/deploy/adapter-webhook.yaml'
-      reason: 'No NetworkPolicy selects the admission adapter Pod: the sample adds policies only for OCE control-plane, tenant gateway and API relay Pods and provides no general network isolation; the adapter is reached only through its ClusterIP Service, and README.md links the dedicated network-policy sample for that boundary'
+      reason: 'No NetworkPolicy selects the admission adapter Pod; its TLS ClusterIP endpoint is not public, but other cluster Pods can reach it directly. General network isolation requires the separate network-policy sample and security review'
       expiration: '2027-12-31'
     - rule_id: CKV2_K8S_6
       path: 'examples/ai-agents/openclaw-enterprise/deploy/agentgateway.yaml'
-      reason: 'No NetworkPolicy selects the AgentGateway Pods: the sample adds policies only for OCE control-plane, tenant gateway and API relay Pods and provides no general network isolation; AgentGateway is reached only through its ClusterIP Service and checks each tenant key, and README.md links the dedicated network-policy sample for that boundary'
+      reason: 'No NetworkPolicy selects AgentGateway Pods; tenant keys authenticate model access, but ClusterIP does not prevent other cluster Pods reaching the gateway or its health port. General network isolation requires separate controls and security review'
       expiration: '2027-12-31'
     - rule_id: CKV2_K8S_6
       path: 'examples/ai-agents/openclaw-enterprise/deploy/oce-validation-postgres.yaml'
-      reason: 'No NetworkPolicy selects the disposable validation database Pod: the sample and OCE policies select only OCE control-plane, tenant gateway and API relay Pods, and the sample provides no general network isolation; the database is reached only through its ClusterIP Service with a generated password, and README.md links the dedicated network-policy sample for that boundary'
+      reason: 'No NetworkPolicy selects the disposable validation database Pod; generated database credentials authenticate access, but ClusterIP does not prevent direct connections from other cluster Pods. General network isolation requires separate controls and security review'
       expiration: '2027-12-31'
     - rule_id: CKV_K8S_35
       path: 'examples/ai-agents/openclaw-enterprise/deploy/agentgateway.yaml'
@@ -2290,7 +2276,7 @@ global_settings:
       expiration: '2027-12-31'
     - rule_id: SECRET-HEX-HIGH-ENTROPY-STRING
       path: 'examples/ai-agents/openclaw-enterprise/README.md'
-      reason: 'Public pinned upstream OCE Git commit and documented SHA-256 image digests, not credentials'
+      reason: 'Public Git revisions and integrity/evidence metadata, including receipt checksums and redacted volume-identifier hashes, not credentials'
       expiration: '2027-12-31'
     - rule_id: SECRET-HEX-HIGH-ENTROPY-STRING
       path: 'examples/ai-agents/openclaw-enterprise/build/openssl/source.json'
@@ -2306,7 +2292,7 @@ global_settings:
       expiration: '2027-12-31'
     - rule_id: CKV_DOCKER_2
       path: 'examples/ai-agents/openclaw-enterprise/build/git/test.Dockerfile'
-      reason: 'One-shot dependency package/ABI test image exits after assertions; it serves no application and is never deployed, so a service healthcheck does not apply'
+      reason: 'Dependency package/ABI assertions execute during Docker RUN build steps; this verification image is never deployed as a service, so a service healthcheck does not apply'
       expiration: '2027-12-31'
     - rule_id: CKV_DOCKER_3
       path: 'examples/ai-agents/openclaw-enterprise/build/git/test.Dockerfile'
