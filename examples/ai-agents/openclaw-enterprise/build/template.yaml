@@ -228,9 +228,7 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource:
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/openclaw-enterprise-images-${ValidationRunId}
-                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/openclaw-enterprise-images-${ValidationRunId}:*
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/openclaw-enterprise-images-${ValidationRunId}:log-stream:*
               - Sid: GetEcrAuthorizationToken
                 Effect: Allow
                 Action: ecr:GetAuthorizationToken
@@ -367,22 +365,29 @@ Resources:
                   - events:PutRule
                   - events:PutTargets
                 Resource: !Sub arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/StepFunctionsGetEventForCodeBuildStartBuildRule
-              # CloudWatch Logs delivery APIs do not support resource-level permissions.
+              - Sid: WriteWorkflowLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/vendedlogs/states/openclaw-enterprise-image-build-${ValidationRunId}:log-stream:*
+              # These Logs delivery/account APIs require "*"; restrict calls to the stack Region.
               - Sid: DeliverWorkflowLogs
                 Effect: Allow
                 Action:
                   - logs:CreateLogDelivery
-                  - logs:CreateLogStream
                   - logs:DeleteLogDelivery
                   - logs:DescribeLogGroups
                   - logs:DescribeResourcePolicies
                   - logs:GetLogDelivery
                   - logs:ListLogDeliveries
-                  - logs:PutLogEvents
                   - logs:PutResourcePolicy
                   - logs:UpdateLogDelivery
                 Resource: "*"
-              # X-Ray ingestion and sampling APIs do not support resource-level permissions.
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+              # These X-Ray ingestion/sampling APIs require "*"; restrict calls to the stack Region.
               - Sid: PublishWorkflowTraces
                 Effect: Allow
                 Action:
@@ -391,6 +396,9 @@ Resources:
                   - xray:PutTelemetryRecords
                   - xray:PutTraceSegments
                 Resource: "*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
 
   ImageBuildStateMachine:
     Type: AWS::StepFunctions::StateMachine
