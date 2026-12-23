@@ -560,7 +560,7 @@ def test_build_log_groups_use_a_rotating_customer_managed_key() -> None:
         assert log_group["Properties"]["RetentionInDays"] == 365
 
 
-def test_codebuild_role_is_scoped_to_builder_logs_scans_and_release_repositories() -> (
+def test_codebuild_role_is_scoped_to_build_key_logs_scans_and_release_repositories() -> (
     None
 ):
     role = next(
@@ -583,6 +583,10 @@ def test_codebuild_role_is_scoped_to_builder_logs_scans_and_release_repositories
     }
 
     assert actions == {
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "kms:DescribeKey",
         "logs:CreateLogStream",
         "logs:PutLogEvents",
         "ecr:GetAuthorizationToken",
