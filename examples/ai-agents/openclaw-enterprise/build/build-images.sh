@@ -312,7 +312,7 @@ readonly REPAIRED_RUNTIME_IMAGE="${REGISTRY}/${RUNTIME_REPOSITORY}@${runtime_dig
 # The source digest stays pinned; the controller still ships the same shell-free base.
 readonly CONTROLLER_RUNTIME_SOURCE_IMAGE="${CONTROLLER_RUNTIME_BASE_IMAGE_REPOSITORY}:${CONTROLLER_RUNTIME_BASE_IMAGE_TAG}@${CONTROLLER_RUNTIME_BASE_IMAGE_DIGEST}"
 controller_base_tagged="${REGISTRY}/${CONTROLLER_REPOSITORY}:base-${build_identity}"
-docker buildx imagetools create --prefer-index=false \
+docker buildx imagetools create \
   --tag "$controller_base_tagged" "$CONTROLLER_RUNTIME_SOURCE_IMAGE"
 mirrored_digest="sha256:$(docker buildx imagetools inspect --raw "$controller_base_tagged" | sha256sum | cut -d ' ' -f 1)"
 [[ "$mirrored_digest" == "$CONTROLLER_RUNTIME_BASE_IMAGE_DIGEST" ]] ||

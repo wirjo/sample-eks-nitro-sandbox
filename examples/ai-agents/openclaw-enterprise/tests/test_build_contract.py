@@ -3401,7 +3401,7 @@ def test_ownership_helper_final_image_contains_only_the_compiled_helper() -> Non
 
 def test_controller_base_mirror_is_verified_before_the_controller_build() -> None:
     script = SCRIPT.read_text(encoding="utf-8")
-    mirror = script.index("docker buildx imagetools create --prefer-index=false")
+    mirror = script.index("docker buildx imagetools create")
     inspect = script.index('docker buildx imagetools inspect --raw "$controller_base_tagged"')
     reject = script.index('die "mirrored controller base digest differs from the reviewed source"')
     controller_build = script.index("docker buildx build", mirror)
@@ -3437,7 +3437,7 @@ def test_controller_base_mirror_rejects_changed_manifest_before_use(
     script = SCRIPT.read_text(encoding="utf-8")
     start = script.index("readonly CONTROLLER_RUNTIME_SOURCE_IMAGE=")
     mirror = script[start:script.index("\ndocker buildx build", start)]
-    manifest = '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json"}'
+    manifest = '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json"}'
     digest = "sha256:" + hashlib.sha256(manifest.encode()).hexdigest()
     environment = {
         **os.environ,
@@ -3471,7 +3471,7 @@ docker() {
 
     assert result.stderr.splitlines()[:2] == [
         (
-            "buildx imagetools create --prefer-index=false --tag "
+            "buildx imagetools create --tag "
             "example.invalid/controller:base-contract-test "
             f"gcr.io/distroless/nodejs24-debian13:nonroot@{digest}"
         ),
